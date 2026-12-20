@@ -190,7 +190,7 @@ const APP = (function () {
 
   /* ---- size library (Egyptian studio + travel documents) ---- */
   const SIZES = [
-    { id: 's46', w: 40, h: 60, label: '4×6 سم', head: [0.68, 0.80, 0.74],
+    { id: 's46', w: 40, h: 60, label: '4×6 سم', head: [0.66, 0.78, 0.72],
       guide: 'الأشهر في مصر: جواز السفر، بطاقة الرقم القومي، رخصة القيادة، كارنيهات النقابة والعمل.' },
     { id: 's3545', w: 35, h: 45, label: '3.5×4.5 سم', head: [0.71, 0.80, 0.75],
       guide: 'فيزا شنغن وأوروبا: الوش بياخد من ٧٠٪ لـ ٨٠٪ من طول الصورة.' },
@@ -327,7 +327,7 @@ const APP = (function () {
     if (Math.abs(rot) < 0.03 || Math.abs(rot) > 0.45) rot = 0;
     // the crown sits above the hairline by about 14% of the hairline-to-chin distance
     const faceH = chin.y - hairline.y;
-    const headTop = hairline.y - 0.14 * faceH;
+    const headTop = hairline.y - 0.21 * faceH;
     const headH = chin.y - headTop;
     return {
       cx: nose.x, eyeY: (eyeL.y + eyeR.y) / 2, eyeX: (eyeL.x + eyeR.x) / 2,
@@ -533,7 +533,7 @@ const APP = (function () {
 
     const targetHead = H * Math.min(0.95, Math.max(0.35, doc.head[2] * adj.scale));
     const s = targetHead / face.headH;
-    const topMargin = (H - targetHead) * 0.42;
+    const topMargin = (H - targetHead) * 0.46;
     const ax = W / 2 + adj.dx * W;
     const ay = topMargin + adj.dy * H;
 
