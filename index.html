@@ -632,11 +632,11 @@ const APP = (function () {
       const r = d[i], g = d[i + 1], b = d[i + 2];
       const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum < 122) continue;               // only real tooth pixels, never the lip line or the gap
-      if (mx - mn > 45) continue;            // saturated: lips, tongue or gums
+      if (lum < 150) continue;               // only bright tooth pixels; the shadow between the rows stays as it is
+      if (mx - mn > 40) continue;            // saturated: lips, tongue or gums
       const gray = lum;
-      const lift = Math.min(255, lum + (255 - lum) * 0.12);
-      const nr = r * 0.40 + gray * 0.60, ng = g * 0.40 + gray * 0.60, nb = b * 0.40 + gray * 0.60;
+      const lift = Math.min(255, lum + (255 - lum) * 0.05);
+      const nr = r * 0.45 + gray * 0.55, ng = g * 0.45 + gray * 0.55, nb = b * 0.45 + gray * 0.55;
       const k2 = lift / Math.max(1, lum);
       d[i] = r + (nr * k2 - r) * w;          // desaturate the yellow, barely lift
       d[i + 1] = g + (ng * k2 - g) * w;
