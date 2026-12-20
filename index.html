@@ -190,7 +190,7 @@ const APP = (function () {
 
   /* ---- size library (Egyptian studio + travel documents) ---- */
   const SIZES = [
-    { id: 's46', w: 40, h: 60, label: '4×6 سم', head: [0.66, 0.78, 0.72],
+    { id: 's46', w: 40, h: 60, label: '4×6 سم', head: [0.66, 0.74, 0.70],
       guide: 'الأشهر في مصر: جواز السفر، بطاقة الرقم القومي، رخصة القيادة، كارنيهات النقابة والعمل.' },
     { id: 's3545', w: 35, h: 45, label: '3.5×4.5 سم', head: [0.71, 0.80, 0.75],
       guide: 'فيزا شنغن وأوروبا: الوش بياخد من ٧٠٪ لـ ٨٠٪ من طول الصورة.' },
@@ -329,7 +329,10 @@ const APP = (function () {
     const faceH = chin.y - hairline.y;
     const headTop = hairline.y - 0.21 * faceH;
     const headH = chin.y - headTop;
+    const cheekL = P(234), cheekR = P(454);
+    const faceW = Math.abs(cheekR.x - cheekL.x);
     return {
+      faceW: faceW,
       cx: nose.x, eyeY: (eyeL.y + eyeR.y) / 2, eyeX: (eyeL.x + eyeR.x) / 2,
       chinY: chin.y, headTop: headTop, headH: headH, rot: rot, score: 1
     };
@@ -522,6 +525,24 @@ const APP = (function () {
   }
 
   /* ---- render final photo ---- */
+  function subjectTopY(mask, face) {
+    try {
+      const W = mask.width, H = mask.height;
+      const x0 = Math.max(0, Math.round(face.cx - face.headH * 1.1));
+      const x1 = Math.min(W, Math.round(face.cx + face.headH * 1.1));
+      const y0 = Math.max(0, Math.round(face.chinY - face.headH * 1.7));
+      const y1 = Math.min(H, Math.round(face.chinY));
+      const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
+      const d = mask.getContext('2d').getImageData(x0, y0, w, h).data;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4] > 140) return y0 + y;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function render() {
     const { srcCanvas, face, doc, adj, mask } = state;
     if (!srcCanvas || !face) return null;
@@ -531,16 +552,28 @@ const APP = (function () {
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
 
+    if (mask) {
+      const top = subjectTopY(mask, face);
+      if (top !== null && top < face.chinY - face.headH * 0.55) {
+        face.headTop = top;
+        face.headH = face.chinY - top;
+      }
+    }
     const targetHead = H * Math.min(0.95, Math.max(0.35, doc.head[2] * adj.scale));
-    const s = targetHead / face.headH;
-    const topMargin = (H - targetHead) * 0.46;
+    const s1 = targetHead / face.headH;
+    const topMargin = (H - targetHead) * 0.27;
+    let s2 = s1;
+    if (face.faceW) {
+      const maxW = W * 0.88;
+      if (face.faceW * 1.18 * s2 > maxW) s2 = maxW / (face.faceW * 1.18);
+    }
     const ax = W / 2 + adj.dx * W;
     const ay = topMargin + adj.dy * H;
 
     const place = c => {
       c.translate(ax, ay);
       c.rotate(face.rot);
-      c.scale(s, s);
+      c.scale(s2, s2);
       c.translate(-face.cx, -face.headTop);
     };
     ctx.save(); place(ctx);
@@ -550,10 +583,10 @@ const APP = (function () {
 
     // tone first, then the white composite, so the background ends up exactly #FFFFFF
     const faceRect0 = {
-      x: ax - face.headH * s * 0.34,
-      y: ay + face.headH * s * 0.18,
-      w: face.headH * s * 0.68,
-      h: face.headH * s * 0.62
+      x: ax - face.headH * s2 * 0.34,
+      y: ay + face.headH * s2 * 0.18,
+      w: face.headH * s2 * 0.68,
+      h: face.headH * s2 * 0.62
     };
     toneAndSharpen(ctx, W, H, faceRect0);
 
