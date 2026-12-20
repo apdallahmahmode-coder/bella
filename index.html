@@ -248,17 +248,55 @@ const APP = (function () {
     return lmReady;
   }
 
-  /* ---- image decode ---- */
-  async function decode(file) {
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  /* ---- image decode (HEIC, big JPEG, PNG, anything the picker returns) ---- */
+  function scaleToCanvas(src, sw, sh) {
     const MAX = 2400;
-    const scale = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const scale = Math.min(1, MAX / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
-    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-    bmp.close && bmp.close();
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, w, h);
     return c;
+  }
+
+  async function decode(file) {
+    const errors = [];
+    // 1) fastest path, honours EXIF orientation
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const c = scaleToCanvas(bmp, bmp.width, bmp.height);
+      bmp.close && bmp.close();
+      return c;
+    } catch (e) { errors.push('bitmap1:' + e.message); }
+    // 2) plain bitmap
+    try {
+      const bmp = await createImageBitmap(file);
+      const c = scaleToCanvas(bmp, bmp.width, bmp.height);
+      bmp.close && bmp.close();
+      return c;
+    } catch (e) { errors.push('bitmap2:' + e.message); }
+    // 3) <img> element: Safari decodes HEIC/HEIF here
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.decoding = 'sync';
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = () => rej(new Error('img-onerror'));
+        img.src = url;
+      });
+      if (img.decode) { try { await img.decode(); } catch (e) {} }
+      const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      if (!w || !h) throw new Error('zero-size');
+      return scaleToCanvas(img, w, h);
+    } catch (e) {
+      errors.push('img:' + e.message);
+      throw new Error(errors.join(' | '));
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+    }
   }
 
   /* ---- face ---- */
@@ -679,6 +717,8 @@ const APP = (function () {
 
   /* ---- pipeline ---- */
   async function process(file) {
+    window.__bellaError = null;
+    console.log('Bella: file', file && file.name, file && file.type, file && file.size);
     stage('busy');
     progress(4, 'بنقرا الصورة…');
     outWarn.classList.add('hidden');
@@ -709,7 +749,9 @@ const APP = (function () {
       showResult(out);
     } catch (e) {
       S.srcCanvas = null;
-      fail('حصلت مشكلة في قراءة الصورة: ' + ((e && e.message) || e).slice(0, 80) + '. جرّب صورة تانية.');
+      window.__bellaError = String((e && e.message) || e);
+      console.error('Bella pipeline error:', e);
+      fail('حصلت مشكلة في قراءة الصورة (' + window.__bellaError.slice(0, 120) + '). جرّب صورة تانية، ولو تكرر ابعتلنا نوع الصورة.');
     }
   }
 
