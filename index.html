@@ -322,6 +322,7 @@ const APP = (function () {
     const hairline = P(10);       // top of the forehead
     const eyeL = P(33), eyeR = P(263);
     const nose = P(1);
+    const bridge = { x: (P(107).x + P(336).x) / 2, y: (P(107).y + P(336).y) / 2 };
     let rot = Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x);
     if (Math.abs(rot) < 0.03 || Math.abs(rot) > 0.45) rot = 0;
     // the crown sits above the hairline by about 14% of the hairline-to-chin distance
@@ -332,7 +333,7 @@ const APP = (function () {
     const faceW = Math.abs(cheekR.x - cheekL.x);
     return {
       faceW: faceW,
-      cx: nose.x, eyeY: (eyeL.y + eyeR.y) / 2, eyeX: (eyeL.x + eyeR.x) / 2,
+      cx: bridge.x, eyeY: (eyeL.y + eyeR.y) / 2, eyeX: (eyeL.x + eyeR.x) / 2,
       chinY: chin.y, headTop: headTop, headH: headH, rot: rot, score: 1
     };
   }
@@ -631,7 +632,7 @@ const APP = (function () {
 
     const place = c => {
       c.translate(ax, ay);
-      c.rotate(face.rot);
+      c.rotate(-face.rot);
       c.scale(s2, s2);
       c.translate(-face.cx, -face.headTop);
     };
