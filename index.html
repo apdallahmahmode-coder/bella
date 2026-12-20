@@ -250,7 +250,7 @@ const APP = (function () {
 
   /* ---- image decode (HEIC, big JPEG, PNG, anything the picker returns) ---- */
   function scaleToCanvas(src, sw, sh) {
-    const MAX = 2400;
+    const MAX = 4096;
     const scale = Math.min(1, MAX / Math.max(sw, sh));
     const w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
     const c = document.createElement('canvas');
@@ -515,9 +515,23 @@ const APP = (function () {
       }
       B[y * W + x] = s / c;
     }
-    const amt = 0.55;
+    const B2 = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let sum = 0, cnt = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          const ny = y + dy; if (ny < 0 || ny >= H) continue;
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx; if (nx < 0 || nx >= W) continue;
+            sum += B[ny * W + nx]; cnt++;
+          }
+        }
+        B2[y * W + x] = sum / cnt;
+      }
+    }
+    const amt1 = 0.78, amt2 = 0.45;
     for (let p = 0, i = 0; p < W * H; p++, i += 4) {
-      const delta = (L[p] - B[p]) * amt;
+      const delta = (L[p] - B[p]) * amt1 + (L[p] - B2[p]) * amt2;
       if (delta === 0) continue;
       d[i] += delta; d[i + 1] += delta; d[i + 2] += delta;
     }
