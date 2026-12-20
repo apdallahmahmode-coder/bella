@@ -206,7 +206,15 @@ const APP = (function () {
       guide: 'صورة كبيرة للطباعة أو للملفات الورقية.' }
   ];
 
-  const AI_PROMPT = "Transform this selfie into a professional passport-style portrait while preserving the person's exact identity and facial features. Keep the face realistic, natural, and unchanged. Replace the background with a clean pure white background. Create soft, even professional studio lighting with balanced exposure, natural skin tones, and sharp focus. Remove harsh shadows and distractions without over-retouching the skin. Maintain a neutral facial expression, eyes looking directly at the camera, and realistic hair texture. The final image should look as if it was captured in a high-end professional photography studio with a DSLR camera and an 85mm portrait lens. Ultra-high-resolution, photorealistic, suitable for official documents, passport, ID card, visa, and job applications.";
+  const AI_PROMPT = "Transform this selfie into a professional passport-style portrait while preserving the person's exact identity and facial features. Keep the face realistic, natural, and unchanged. Create soft, even professional studio lighting with balanced exposure, natural skin tones, and sharp focus. Remove harsh shadows and distractions without over-retouching the skin. Maintain a neutral facial expression, eyes looking directly at the camera, and realistic hair texture. The final image should look as if it was captured in a high-end professional photography studio with a DSLR camera and an 85mm portrait lens. Photorealistic, suitable for official documents.";
+
+  function buildPrompt(doc) {
+    const w = doc.w, h = doc.h;
+    const px = mm2px(w) + " x " + mm2px(h) + " px at 300 DPI";
+    const head = Math.round(doc.head[2] * 100);
+    return AI_PROMPT + " Output: " + w + " x " + h + " cm, " + px +
+      ", head height about " + head + "% of the frame height, clean pure white background, no border, no text.";
+  }
 
   /* ---- state ---- */
   const state = {
@@ -216,6 +224,7 @@ const APP = (function () {
 
   /* ---- face landmarks (MediaPipe tasks-vision, loaded from CDN) ---- */
   let lmReady = null, landmarker = null, lmBroken = false;
+  let segInstance = null, segBroken = false;
 
   async function loadLandmarker() {
     if (landmarker) return landmarker;
@@ -560,7 +569,7 @@ const APP = (function () {
   }
 
   return {
-    SIZES, SHEETS, DOCS: SIZES, state, AI_PROMPT, mm2px, sheetMax,
+    SIZES, SHEETS, DOCS: SIZES, state, AI_PROMPT, buildPrompt, mm2px, sheetMax,
     decode, detectFace, syntheticFace, segment, fallbackMask, render, buildSheet,
     loadLandmarker, get segBroken() { return segBroken; }
   };
@@ -798,7 +807,7 @@ const APP = (function () {
     const b64 = small.toDataURL('image/jpeg', 0.92).split(',')[1];
     const r = await fetch(AI_ENDPOINT, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: b64, w: W, h: H })
+      body: JSON.stringify({ image: b64, w: W, h: H, prompt: APP.buildPrompt(S.doc) })
     });
     if (!r.ok) throw new Error('proxy ' + r.status);
     const j = await r.json();
