@@ -351,7 +351,7 @@ const APP = (function () {
     });
   }
 
-  async function segment(srcCanvas) {
+  async function segment(srcCanvas, face) {
     if (segBroken) return null;
     try {
       if (!window.SelfieSegmentation) {
@@ -366,14 +366,32 @@ const APP = (function () {
         });
         segInstance.setOptions({ modelSelection: 1 });
       }
+      // crop tightly around the head so the 256px mask covers far less of the frame
+      const W = srcCanvas.width, H = srcCanvas.height;
+      let rx = 0, ry = 0, rw = W, rh = H;
+      if (face && face.headH) {
+        const hh = face.headH, cx = face.cx, chin = face.chinY;
+        rx = Math.max(0, Math.round(cx - hh * 1.05));
+        ry = Math.max(0, Math.round(chin - hh * 1.45));
+        rw = Math.min(W - rx, Math.round(hh * 2.1));
+        rh = Math.min(H - ry, Math.round(hh * 2.35));
+      }
+      const crop = document.createElement('canvas');
+      const cw = 512, ch = Math.max(1, Math.round((rh / rw) * 512));
+      crop.width = cw; crop.height = ch;
+      crop.getContext('2d').drawImage(srcCanvas, rx, ry, rw, rh, 0, 0, cw, ch);
+
       const maskCanvas = await new Promise(async (resolve, reject) => {
         const t = setTimeout(() => reject(new Error('seg-timeout')), 25000);
         segInstance.onResults(r => { clearTimeout(t); resolve(r.segmentationMask); });
-        try { await segInstance.send({ image: srcCanvas }); } catch (e) { clearTimeout(t); reject(e); }
+        try { await segInstance.send({ image: crop }); } catch (e) { clearTimeout(t); reject(e); }
       });
       const c = document.createElement('canvas');
-      c.width = srcCanvas.width; c.height = srcCanvas.height;
-      c.getContext('2d').drawImage(maskCanvas, 0, 0, c.width, c.height);
+      c.width = W; c.height = H;
+      const cctx = c.getContext('2d');
+      cctx.fillStyle = '#000'; cctx.fillRect(0, 0, W, H);
+      cctx.imageSmoothingQuality = 'high';
+      cctx.drawImage(maskCanvas, 0, 0, maskCanvas.width || cw, maskCanvas.height || ch, rx, ry, rw, rh);
       return c;
     } catch (e) {
       segBroken = true;
@@ -541,10 +559,49 @@ const APP = (function () {
       const md = mc.getImageData(0, 0, W, H).data;
       const img = ctx.getImageData(0, 0, W, H);
       const d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        let a = md[i] / 255;
-        a = a * a * (3 - 2 * a); // smoothstep
-        if (a >= 0.995) continue;
+      // alpha plane, then erode by 2px so the old background cannot bleed into the white
+      const A = new Float32Array(W * H);
+      for (let p = 0; p < W * H; p++) A[p] = md[p * 4] / 255;
+      const E = new Float32Array(W * H);
+      const R = 2;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let m = 1;
+          for (let dy = -R; dy <= R; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) continue;
+            for (let dx = -R; dx <= R; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= W) continue;
+              const v = A[ny * W + nx];
+              if (v < m) m = v;
+            }
+          }
+          E[y * W + x] = m;
+        }
+      }
+      // feather the eroded edge
+      const F = new Float32Array(W * H);
+      const FR = 2;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let sum = 0, cnt = 0;
+          for (let dy = -FR; dy <= FR; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) continue;
+            for (let dx = -FR; dx <= FR; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= W) continue;
+              sum += E[ny * W + nx]; cnt++;
+            }
+          }
+          F[y * W + x] = sum / cnt;
+        }
+      }
+      for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+        let a = F[p];
+        a = a * a * (3 - 2 * a);
+        if (a >= 0.997) continue;
         const w = 255 * (1 - a);
         d[i] = d[i] * a + w; d[i + 1] = d[i + 1] * a + w; d[i + 2] = d[i + 2] * a + w;
       }
@@ -747,7 +804,7 @@ const APP = (function () {
       if (!face) face = APP.syntheticFace(S.srcCanvas);
       S.face = face;
       progress(45, 'بنفصل الخلفية…');
-      let mask = await APP.segment(S.srcCanvas);
+      let mask = await APP.segment(S.srcCanvas, face);
       if (!mask) { mask = APP.fallbackMask(S.srcCanvas); maskNote = true; } else { maskNote = false; }
       S.mask = mask;
       progress(75, 'بنظبط الإضاءة والمقاس…');
