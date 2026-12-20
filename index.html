@@ -94,9 +94,12 @@ footer{text-align:center;font-size:11.5px;color:#9ca3af;padding:18px 10px 0}
 
 /* ---- language toggle ---- */
 .top{position:relative}
-.lang{position:absolute;top:0;inset-inline-end:0;border:1px solid #cfd8d6;background:#fff;color:#0f766e;
+.lang{position:absolute;top:2px;right:0;border:1px solid #cfd8d6;background:#fff;color:#0f766e;
   font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;line-height:1}
 .lang:hover{background:#f1f7f6}
+html[dir="rtl"] .lang{right:auto;left:0}
+html[dir="ltr"] body{direction:ltr}
+html[dir="rtl"] body{direction:rtl}
 html[dir="rtl"] .top h1,html[dir="rtl"] .top p{text-align:right}
 html[dir="ltr"] .top h1,html[dir="ltr"] .top p{text-align:left}
 html[dir="ltr"] body{text-align:left}
@@ -1187,6 +1190,7 @@ const APP = (function () {
     outCanvas.width = out.width; outCanvas.height = out.height;
     outCanvas.getContext('2d').drawImage(out, 0, 0);
     renderCopies(); updateInfo();
+    chipsTop.scrollLeft = 0; chipsUnder.scrollLeft = 0;
     let msg = '';
     if (maskNote) msg = t('warnMask') + ' ';
     if (aiNote) msg += t('warnAI');
