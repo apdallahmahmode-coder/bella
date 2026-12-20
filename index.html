@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>Bella — صورة رسمية من بيتك</title>
-<meta name="description" content="حوّل أي صورة شخصية إلى صورة مستند رسمية بالمقاس المطلوب وخلفية بيضاء، جاهزة للطباعة.">
+<title>Bella — an official photo from home</title>
+<meta name="description" content="Turn any selfie into an official document photo at the exact size you need, on a white background, ready to print.">
 <style>:root{
   --bg:#f4f6f8; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb;
   --accent:#0f766e; --accent-soft:#e6f4f1; --warn:#b45309; --radius:16px;
@@ -91,53 +91,65 @@ footer{text-align:center;font-size:11.5px;color:#9ca3af;padding:18px 10px 0}
 .copies button[aria-pressed="true"],.sheets button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 
 .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---- language toggle ---- */
+.top{position:relative}
+.lang{position:absolute;top:0;inset-inline-end:0;border:1px solid #cfd8d6;background:#fff;color:#0f766e;
+  font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;line-height:1}
+.lang:hover{background:#f1f7f6}
+html[dir="rtl"] .top h1,html[dir="rtl"] .top p{text-align:right}
+html[dir="ltr"] .top h1,html[dir="ltr"] .top p{text-align:left}
+html[dir="ltr"] body{text-align:left}
+html[dir="ltr"] .chips,html[dir="ltr"] .btns,html[dir="ltr"] .copies{justify-content:flex-start}
+html[dir="rtl"] .chips,html[dir="rtl"] .btns,html[dir="rtl"] .copies{justify-content:flex-start}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <h1>Bella</h1>
-    <p>صوّر نفسك بالموبايل، واطلع بصورة رسمية بالمقاس المطلوب — بدون استوديو.</p>
+    <button class="lang" id="btnLang" type="button">العربية</button>
+    <p data-i18n="tagline">Take a photo with your phone and get a proper official photo at the size you need — no studio.</p>
   </header>
 
   <section class="card">
-    <h2><span class="n">1</span> اختر المقاس</h2>
+    <h2><span class="n">1</span> <span data-i18n="step1">Choose the size</span></h2>
     <div class="chips" id="chipsTop"></div>
     <p class="guide" id="guide"></p>
   </section>
 
   <section class="card stage on" id="cardUpload">
-    <h2><span class="n">2</span> ارفع صورتك</h2>
+    <h2><span class="n">2</span> <span data-i18n="step2">Upload your photo</span></h2>
     <div class="drop" id="drop">
-      <p>صورة واضحة للوجه، إضاءة كويسة، ومن غير نظارة شمسية.</p>
+      <p data-i18n="dropHint">A clear photo of your face, good light, no sunglasses.</p>
       <div class="btns">
-        <button class="b primary" id="btnCam" type="button">افتح الكاميرا</button>
-        <button class="b" id="btnPick" type="button">من المعرض</button>
+        <button class="b primary" id="btnCam" type="button" data-i18n="btnCam">Open camera</button>
+        <button class="b" id="btnPick" type="button" data-i18n="btnPick">From gallery</button>
       </div>
     </div>
-    <input type="file" id="fileCam" accept="image/*" capture="user" class="sr" aria-label="التقط صورة">
-    <input type="file" id="filePick" accept="image/*" class="sr" aria-label="اختر صورة من المعرض">
-    <p class="note">الصورة بتتعالج على جهازك، ومفيش حاجة بتترفع لأي سيرفر.</p>
+    <input type="file" id="fileCam" accept="image/*" capture="user" class="sr" data-i18n-aria="ariaCam" aria-label="Take a photo">
+    <input type="file" id="filePick" accept="image/*" class="sr" data-i18n-aria="ariaPick" aria-label="Choose a photo from the gallery">
+    <p class="note" data-i18n="privacyNote">Your photo is processed on your device. Nothing is uploaded to any server.</p>
   </section>
 
   <section class="card stage" id="cardBusy">
     <div class="bar"><span id="barFill"></span></div>
-    <div class="status"><span class="spin"></span><span id="busyText">جاري التجهيز…</span><span class="pct" id="pct">0%</span></div>
+    <div class="status"><span class="spin"></span><span id="busyText" data-i18n="busy">Working…</span><span class="pct" id="pct">0%</span></div>
   </section>
 
   <section class="card stage" id="cardResult">
-    <h2><span class="n">3</span> اختار المقاس وعدد النسخ</h2>
+    <h2><span class="n">3</span> <span data-i18n="step3">Size and number of copies</span></h2>
     <div class="frame"><canvas id="outCanvas"></canvas></div>
     <div class="ctrls">
-      <div class="ctrl"><label for="rScale">حجم الوجه</label><input type="range" id="rScale" min="-18" max="18" value="0" step="1"><output id="oScale">100%</output></div>
-      <div class="ctrl"><label for="rY">أعلى / أسفل</label><input type="range" id="rY" min="-15" max="15" value="0" step="1"><output id="oY">0</output></div>
+      <div class="ctrl"><label for="rScale" data-i18n="faceSize">Face size</label><input type="range" id="rScale" min="-18" max="18" value="0" step="1"><output id="oScale">100%</output></div>
+      <div class="ctrl"><label for="rY" data-i18n="upDown">Up / down</label><input type="range" id="rY" min="-15" max="15" value="0" step="1"><output id="oY">0</output></div>
     </div>
-    <p class="note hidden" id="nudgeHint">مش لاقيين الوش أوتوماتيك، استخدم السلايدرز تحت علشان تظبط الصورة.</p>
+    <p class="note hidden" id="nudgeHint" data-i18n="nudgeHint">We could not find the face automatically. Use the sliders below to line the photo up.</p>
     <div class="chips under" id="chipsUnder"></div>
     <div class="copies" id="copies"></div>
     <div class="btns" style="margin-top:12px">
-      <button class="b primary" id="btnDownload" type="button">تحميل</button>
-      <button class="b ghost" id="btnAgain" type="button">صورة تانية</button>
+      <button class="b primary" id="btnDownload" type="button" data-i18n="download">Download</button>
+      <button class="b ghost" id="btnAgain" type="button" data-i18n="again">Another photo</button>
     </div>
     <p class="note" id="outInfo"></p>
     <p class="note warn hidden" id="outWarn"></p>
@@ -145,18 +157,18 @@ footer{text-align:center;font-size:11.5px;color:#9ca3af;padding:18px 10px 0}
 
   <section class="card">
     <details>
-      <summary>إزاي تطلع أحسن صورة؟</summary>
+      <summary data-i18n="tips">How to get the best photo</summary>
       <ul>
-        <li>قف قدام حيطة فاتحة أو سادة، والنور قدامك مش وراك.</li>
-        <li>ارفع الموبايل في مستوى عينك، والوش كامل جوّه الصورة.</li>
-        <li>من غير كاب أو نظارة، وشعرك بعيد عن الوش.</li>
-        <li>تعبير هادي، والعين مفتوحة ناحية الكاميرا.</li>
-        <li>صورة حديثة (آخر ٦ شهور) ومن غير فلاتر أو تعديل.</li>
+        <li data-i18n="tip1">Stand in front of a plain light wall, with the light in front of you, not behind.</li>
+        <li data-i18n="tip2">Hold the phone at eye level and keep your whole face inside the frame.</li>
+        <li data-i18n="tip3">No hat, no glasses, hair away from your face.</li>
+        <li data-i18n="tip4">Calm expression, eyes open and looking at the camera.</li>
+        <li data-i18n="tip5">A recent photo (last 6 months), with no filters or edits.</li>
       </ul>
     </details>
   </section>
 
-  <footer>Bella · كل المعالجة على جهازك، من غير تسجيل ولا رفع صور</footer>
+  <footer><span data-i18n="footer">Bella · everything is processed on your device. No sign-up, no uploads.</span></footer>
 </div>
 
 <script>window.__MODELS__={};
@@ -181,7 +193,140 @@ footer{text-align:center;font-size:11.5px;color:#9ca3af;padding:18px 10px 0}
 })();
 </script>
 <script></script>
-<script>/* ================= core: sizes, models, face, mask, render ================= */
+<script>/* ================= i18n: English default, Arabic toggle ================= */
+(function () {
+  'use strict';
+  const DICT = {
+    en: {
+      dir: 'ltr',
+      docTitle: 'Bella — an official photo from home',
+      metaDesc: 'Turn any selfie into an official document photo at the exact size you need, on a white background, ready to print.',
+      tagline: 'Take a photo with your phone and get a proper official photo at the size you need — no studio.',
+      step1: 'Choose the size',
+      step2: 'Upload your photo',
+      step3: 'Size and number of copies',
+      dropHint: 'A clear photo of your face, good light, no sunglasses.',
+      btnCam: 'Open camera',
+      btnPick: 'From gallery',
+      ariaCam: 'Take a photo',
+      ariaPick: 'Choose a photo from the gallery',
+      privacyNote: 'Your photo is processed on your device. Nothing is uploaded to any server.',
+      busy: 'Working…',
+      faceSize: 'Face size',
+      upDown: 'Up / down',
+      nudgeHint: 'We could not find the face automatically. Use the sliders below to line the photo up.',
+      download: 'Download',
+      again: 'Another photo',
+      tips: 'How to get the best photo',
+      tip1: 'Stand in front of a plain light wall, with the light in front of you, not behind.',
+      tip2: 'Hold the phone at eye level and keep your whole face inside the frame.',
+      tip3: 'No hat, no glasses, hair away from your face.',
+      tip4: 'Calm expression, eyes open and looking at the camera.',
+      tip5: 'A recent photo (last 6 months), with no filters or edits.',
+      footer: 'Bella · everything is processed on your device. No sign-up, no uploads.',
+      mm: 'mm',
+      onePhoto: '1 photo',
+      nPhotos: ' photos',
+      infoOne: 'One photo, ',
+      infoMany: ' photos, each one its own file, ',
+      infoBase: ' mm at 300 DPI.',
+      p1: 'Reading the photo…',
+      p2: 'Finding the face…',
+      p3: 'Separating the background…',
+      p4: 'Adjusting light and size…',
+      p5: 'Sharpening the details…',
+      p6: 'Done',
+      errRead: 'There was a problem reading the photo. Try another one.',
+      errBig: 'This photo is too large (over 30 MB). Try a smaller one.',
+      warnMask: 'The background was removed approximately this time. If the edges look rough, try a photo with a calmer background.',
+      warnAI: 'The studio enhancement is unavailable right now — this photo was made with the standard processing.',
+      lang: 'العربية'
+    },
+    ar: {
+      dir: 'rtl',
+      docTitle: 'Bella — صورة رسمية من بيتك',
+      metaDesc: 'حوّل أي صورة شخصية إلى صورة مستند رسمية بالمقاس المطلوب وخلفية بيضاء، جاهزة للطباعة.',
+      tagline: 'صوّر نفسك بالموبايل، واطلع بصورة رسمية بالمقاس المطلوب — بدون استوديو.',
+      step1: 'اختر المقاس',
+      step2: 'ارفع صورتك',
+      step3: 'اختار المقاس وعدد النسخ',
+      dropHint: 'صورة واضحة للوجه، إضاءة كويسة، ومن غير نظارة شمسية.',
+      btnCam: 'افتح الكاميرا',
+      btnPick: 'من المعرض',
+      ariaCam: 'التقط صورة',
+      ariaPick: 'اختر صورة من المعرض',
+      privacyNote: 'الصورة بتتعالج على جهازك، ومفيش حاجة بتترفع لأي سيرفر.',
+      busy: 'جاري التجهيز…',
+      faceSize: 'حجم الوجه',
+      upDown: 'أعلى / أسفل',
+      nudgeHint: 'مش لاقيين الوش أوتوماتيك، استخدم السلايدرز تحت علشان تظبط الصورة.',
+      download: 'تحميل',
+      again: 'صورة تانية',
+      tips: 'إزاي تطلع أحسن صورة؟',
+      tip1: 'قف قدام حيطة فاتحة أو سادة، والنور قدامك مش وراك.',
+      tip2: 'ارفع الموبايل في مستوى عينك، والوش كامل جوّه الصورة.',
+      tip3: 'من غير كاب أو نظارة، وشعرك بعيد عن الوش.',
+      tip4: 'تعبير هادي، والعين مفتوحة ناحية الكاميرا.',
+      tip5: 'صورة حديثة (آخر ٦ شهور) ومن غير فلاتر أو تعديل.',
+      footer: 'Bella · كل المعالجة على جهازك، من غير تسجيل ولا رفع صور',
+      mm: 'مم',
+      onePhoto: 'صورة واحدة',
+      nPhotos: ' صور',
+      infoOne: 'صورة واحدة ',
+      infoMany: ' صور، كل صورة ملف لوحدها، ',
+      infoBase: ' مم بدقة 300 DPI.',
+      p1: 'بنقرا الصورة…',
+      p2: 'بندوّر على الوجه…',
+      p3: 'بنفصل الخلفية…',
+      p4: 'بنظبط الإضاءة والمقاس…',
+      p5: 'بنحسّن التفاصيل…',
+      p6: 'خلصنا',
+      errRead: 'حصلت مشكلة في قراءة الصورة. جرّب صورة تانية.',
+      errBig: 'الصورة كبيرة أوي (أكتر من ٣٠ ميجا). جرّب صورة أصغر.',
+      warnMask: 'فصل الخلفية اشتغل بطريقة تقريبية المرة دي. لو الحواف مش نضيفة، جرّب صورة بخلفية أهدى.',
+      warnAI: 'تحسين الاستوديو مش متاح دلوقتي — الصورة معمولة بالمعالجة العادية.',
+      lang: 'English'
+    }
+  };
+
+  const KEY = 'bella.lang';
+  let lang = 'en';
+  try { const v = localStorage.getItem(KEY); if (v === 'ar' || v === 'en') lang = v; } catch (e) {}
+
+  function t(k) { return (DICT[lang] && DICT[lang][k]) || DICT.en[k] || k; }
+
+  function apply() {
+    const d = DICT[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = d.dir;
+    document.title = d.docTitle;
+    const md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute('content', d.metaDesc);
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      el.textContent = t(k);
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+    });
+    const btn = document.getElementById('btnLang');
+    if (btn) btn.textContent = d.lang;
+    document.dispatchEvent(new CustomEvent('bella:lang', { detail: { lang } }));
+  }
+
+  function set(l) {
+    if (l !== 'ar' && l !== 'en') return;
+    lang = l;
+    try { localStorage.setItem(KEY, l); } catch (e) {}
+    apply();
+  }
+
+  window.I18N = { t, set, get lang() { return lang; }, apply };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+})();
+
+/* ================= core: sizes, models, face, mask, render ================= */
 const APP = (function () {
   'use strict';
   const DPI = 300, MMPI = 25.4;
@@ -189,20 +334,20 @@ const APP = (function () {
 
   /* ---- size library (Egyptian studio + travel documents) ---- */
   const SIZES = [
-    { id: 's46', w: 40, h: 60, label: '4×6 سم', head: [0.66, 0.74, 0.70],
-      guide: 'الأشهر في مصر: جواز السفر، بطاقة الرقم القومي، رخصة القيادة، كارنيهات النقابة والعمل.' },
-    { id: 's3545', w: 35, h: 45, label: '3.5×4.5 سم', head: [0.71, 0.80, 0.75],
-      guide: 'فيزا شنغن وأوروبا: الوش بياخد من ٧٠٪ لـ ٨٠٪ من طول الصورة.' },
-    { id: 's55', w: 51, h: 51, label: '5×5 سم', head: [0.50, 0.69, 0.60],
-      guide: 'فيزا أمريكا: مربعة، والوش من ٢٥ لـ ٣٥ مم من الدقن لأعلى الراس.' },
-    { id: 's45', w: 40, h: 50, label: '4×5 سم', head: [0.68, 0.80, 0.74],
-      guide: 'بتتطلب في بعض الأوراق الرسمية وملفات التقديم للوظائف.' },
-    { id: 's44', w: 40, h: 40, label: '4×4 سم', head: [0.62, 0.80, 0.72],
-      guide: 'كارنيهات وتأشيرات بعض الدول.' },
-    { id: 's34', w: 30, h: 40, label: '3×4 سم', head: [0.62, 0.80, 0.72],
-      guide: 'صور صغيرة على الاستمارات والنماذج الورقية.' },
-    { id: 's69', w: 60, h: 90, label: '6×9 سم', head: [0.68, 0.80, 0.74],
-      guide: 'صورة كبيرة للطباعة أو للملفات الورقية.' }
+    { id: 's46', w: 40, h: 60, labelEn: '4×6 cm', label: '4×6 سم', head: [0.66, 0.74, 0.70],
+      guideEn: 'The common one in Egypt: passport, national ID, driving licence, syndicate and work cards.', guide: 'الأشهر في مصر: جواز السفر، بطاقة الرقم القومي، رخصة القيادة، كارنيهات النقابة والعمل.' },
+    { id: 's3545', w: 35, h: 45, labelEn: '3.5×4.5 cm', label: '3.5×4.5 سم', head: [0.71, 0.80, 0.75],
+      guideEn: 'Schengen and Europe visas: the face takes 70% to 80% of the photo height.', guide: 'فيزا شنغن وأوروبا: الوش بياخد من ٧٠٪ لـ ٨٠٪ من طول الصورة.' },
+    { id: 's55', w: 51, h: 51, labelEn: '5×5 cm', label: '5×5 سم', head: [0.50, 0.69, 0.60],
+      guideEn: 'US visa: square, with the face 25 to 35 mm from chin to top of head.', guide: 'فيزا أمريكا: مربعة، والوش من ٢٥ لـ ٣٥ مم من الدقن لأعلى الراس.' },
+    { id: 's45', w: 40, h: 50, labelEn: '4×5 cm', label: '4×5 سم', head: [0.68, 0.80, 0.74],
+      guideEn: 'Asked for in some official paperwork and job applications.', guide: 'بتتطلب في بعض الأوراق الرسمية وملفات التقديم للوظائف.' },
+    { id: 's44', w: 40, h: 40, labelEn: '4×4 cm', label: '4×4 سم', head: [0.62, 0.80, 0.72],
+      guideEn: 'Cards and visas for some countries.', guide: 'كارنيهات وتأشيرات بعض الدول.' },
+    { id: 's34', w: 30, h: 40, labelEn: '3×4 cm', label: '3×4 سم', head: [0.62, 0.80, 0.72],
+      guideEn: 'Small photos for forms and paper applications.', guide: 'صور صغيرة على الاستمارات والنماذج الورقية.' },
+    { id: 's69', w: 60, h: 90, labelEn: '6×9 cm', label: '6×9 سم', head: [0.68, 0.80, 0.74],
+      guideEn: 'A large print for files or paperwork.', guide: 'صورة كبيرة للطباعة أو للملفات الورقية.' }
   ];
 
   const AI_PROMPT = "Transform this selfie into a professional passport-style portrait while preserving the person's exact identity and facial features. Keep the face realistic, natural, and unchanged. Create soft, even professional studio lighting with balanced exposure, natural skin tones, and sharp focus. Remove harsh shadows and distractions without over-retouching the skin. Maintain a neutral facial expression, eyes looking directly at the camera, and realistic hair texture. The final image should look as if it was captured in a high-end professional photography studio with a DSLR camera and an 85mm portrait lens. Photorealistic, suitable for official documents.";
@@ -925,6 +1070,7 @@ const APP = (function () {
   const S = APP.state;
   const AI_ENDPOINT = ''; // free serverless proxy; empty = deterministic path only
 
+  const t = k => (window.I18N ? window.I18N.t(k) : k);
   const chipsTop = $('#chipsTop'), chipsUnder = $('#chipsUnder'), guide = $('#guide');
   const cardUpload = $('#cardUpload'), cardBusy = $('#cardBusy'), cardResult = $('#cardResult');
   const busyText = $('#busyText'), barFill = $('#barFill'), pct = $('#pct');
@@ -946,12 +1092,13 @@ const APP = (function () {
       b.type = 'button';
       b.className = 'chip';
       b.setAttribute('aria-pressed', String(sz.id === S.doc.id));
-      b.innerHTML = sz.label + '<small>' + sz.w + '×' + sz.h + ' مم</small>';
+      const lbl = (window.I18N && window.I18N.lang === 'ar') ? sz.label : sz.labelEn;
+      b.innerHTML = lbl + '<small>' + sz.w + '×' + sz.h + ' ' + t('mm') + '</small>';
       b.addEventListener('click', () => {
         S.doc = sz; S.adj = { scale: 1, dx: 0, dy: 0 };
         bindNudge();
   buildChips(chipsTop); buildChips(chipsUnder);
-        guide.textContent = sz.guide;
+        guide.textContent = (window.I18N && window.I18N.lang === 'ar') ? sz.guide : sz.guideEn;
         if (S.srcCanvas) { process(S.src); }
       });
       host.appendChild(b);
@@ -967,7 +1114,7 @@ const APP = (function () {
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('aria-pressed', String(n === wantCopies));
-      b.textContent = n === 1 ? 'صورة واحدة' : n + ' صور';
+      b.textContent = n === 1 ? t('onePhoto') : n + t('nPhotos');
       b.addEventListener('click', () => { wantCopies = n; renderCopies(); updateInfo(); });
       copies.appendChild(b);
     });
@@ -975,10 +1122,10 @@ const APP = (function () {
 
   function updateInfo() {
     if (!S.out) return;
-    const base = S.doc.w + '×' + S.doc.h + ' مم بدقة 300 DPI.';
+    const base = S.doc.w + '×' + S.doc.h + t('infoBase');
     outInfo.textContent = wantCopies === 1
-      ? 'صورة واحدة ' + base
-      : wantCopies + ' صور، كل صورة ملف لوحدها، ' + base;
+      ? t('infoOne') + base
+      : wantCopies + t('infoMany') + base;
   }
 
   /* ---- stages ---- */
@@ -1000,38 +1147,38 @@ const APP = (function () {
     window.__bellaError = null;
     console.log('Bella: file', file && file.name, file && file.type, file && file.size);
     stage('busy');
-    progress(4, 'بنقرا الصورة…');
+    progress(4, t('p1'));
     outWarn.classList.add('hidden');
     aiNote = false;
     try {
       if (!S.srcCanvas) {
         S.srcCanvas = await APP.decode(file);
-        progress(18, 'بندوّر على الوجه…');
+        progress(18, t('p2'));
       }
       let face = null;
       try { face = await APP.detectFace(S.srcCanvas); } catch (e) { face = null; }
       const guessed = !face;
       if (!face) face = APP.syntheticFace(S.srcCanvas);
       S.face = face;
-      progress(45, 'بنفصل الخلفية…');
+      progress(45, t('p3'));
       let mask = await APP.segment(S.srcCanvas, face);
       if (!mask) { mask = APP.fallbackMask(S.srcCanvas); maskNote = true; } else { maskNote = false; }
       S.mask = mask;
-      progress(75, 'بنظبط الإضاءة والمقاس…');
+      progress(75, t('p4'));
       let out = APP.render();
-      progress(90, 'بنحسّن التفاصيل…');
+      progress(90, t('p5'));
       if (AI_ENDPOINT) {
         try { out = await aiPass(out); }
         catch (e) { aiNote = true; }
       }
-      progress(100, 'خلصنا');
+      progress(100, t('p6'));
       await new Promise(r => setTimeout(r, 220));
       showResult(out);
     } catch (e) {
       S.srcCanvas = null;
       window.__bellaError = String((e && e.message) || e);
       console.error('Bella pipeline error:', e);
-      fail('حصلت مشكلة في قراءة الصورة (' + window.__bellaError.slice(0, 120) + '). جرّب صورة تانية، ولو تكرر ابعتلنا نوع الصورة.');
+      fail(t('errRead'));
     }
   }
 
@@ -1041,8 +1188,8 @@ const APP = (function () {
     outCanvas.getContext('2d').drawImage(out, 0, 0);
     renderCopies(); updateInfo();
     let msg = '';
-    if (maskNote) msg = 'فصل الخلفية اشتغل بطريقة تقريبية المرة دي. لو الحواف مش نضيفة، جرّب صورة بخلفية أهدى. ';
-    if (aiNote) msg += 'تحسين الاستوديو مش متاح دلوقتي — الصورة معمولة بالمعالجة العادية.';
+    if (maskNote) msg = t('warnMask') + ' ';
+    if (aiNote) msg += t('warnAI');
     if (msg) { outWarn.textContent = msg; outWarn.classList.remove('hidden'); }
     if (guessed) { $('#nudgeHint').classList.remove('hidden'); } else { $('#nudgeHint').classList.add('hidden'); }
     stage('result');
@@ -1075,7 +1222,7 @@ const APP = (function () {
   function onPicked(input) {
     const f = input.files && input.files[0];
     if (!f) return;
-    if (f.size > 30 * 1024 * 1024) { fail('الصورة كبيرة أوي (أكتر من ٣٠ ميجا). جرّب صورة أصغر.'); return; }
+    if (f.size > 30 * 1024 * 1024) { fail(t('errBig')); return; }
     const err = document.getElementById('uploadErr'); if (err) err.remove();
     S.src = f; S.srcCanvas = null;
     process(f);
@@ -1161,10 +1308,23 @@ const APP = (function () {
     return g;
   }
 
+  /* ---- language ---- */
+  function relabel() {
+    buildChips(chipsTop); buildChips(chipsUnder);
+    guide.textContent = (window.I18N && window.I18N.lang === 'ar') ? S.doc.guide : S.doc.guideEn;
+    renderCopies(); updateInfo();
+    if (!S.srcCanvas) busyText.textContent = t('busy');
+  }
+  document.addEventListener('bella:lang', relabel);
+  const btnLang = $('#btnLang');
+  if (btnLang) btnLang.addEventListener('click', () => {
+    window.I18N.set(window.I18N.lang === 'ar' ? 'en' : 'ar');
+  });
+
   /* ---- boot ---- */
   bindNudge();
   buildChips(chipsTop); buildChips(chipsUnder);
-  guide.textContent = S.doc.guide;
+  guide.textContent = (window.I18N && window.I18N.lang === 'ar') ? S.doc.guide : S.doc.guideEn;
 })();
 </script>
 </body>
