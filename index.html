@@ -128,6 +128,11 @@ footer{text-align:center;font-size:11.5px;color:#9ca3af;padding:18px 10px 0}
   <section class="card stage" id="cardResult">
     <h2><span class="n">3</span> اختار المقاس وعدد النسخ</h2>
     <div class="frame"><canvas id="outCanvas"></canvas></div>
+    <div class="ctrls">
+      <div class="ctrl"><label for="rScale">حجم الوجه</label><input type="range" id="rScale" min="-18" max="18" value="0" step="1"><output id="oScale">100%</output></div>
+      <div class="ctrl"><label for="rY">أعلى / أسفل</label><input type="range" id="rY" min="-15" max="15" value="0" step="1"><output id="oY">0</output></div>
+    </div>
+    <p class="note hidden" id="nudgeHint">مش لاقيين الوش أوتوماتيك، استخدم السلايدرز تحت علشان تظبط الصورة.</p>
     <div class="chips under" id="chipsUnder"></div>
     <div class="sheets" id="sheets"></div>
     <div class="copies" id="copies"></div>
@@ -270,6 +275,13 @@ const APP = (function () {
     };
   }
 
+  function syntheticFace(srcCanvas) {
+    const W = srcCanvas.width, H = srcCanvas.height;
+    const headH = H * 0.55, headTop = H * 0.10;
+    return { cx: W / 2, eyeX: W / 2, eyeY: headTop + headH * 0.45, chinY: headTop + headH,
+             headTop: headTop, headH: headH, rot: 0, score: 0 };
+  }
+
   /* ---- background mask ---- */
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -390,7 +402,7 @@ const APP = (function () {
       sr /= cnt; sg /= cnt; sb /= cnt; lum /= cnt;
       const target = 0.60;
       let gain = target / Math.max(0.12, lum);
-      gain = Math.min(1.45, Math.max(0.82, gain));
+      gain = Math.min(1.70, Math.max(0.65, gain));
       const gray = (sr + sg + sb) / 3;
       const clamp = v => Math.min(1.08, Math.max(0.92, v));
       const wr = clamp(gray / Math.max(1, sr)), wg = clamp(gray / Math.max(1, sg)), wb = clamp(gray / Math.max(1, sb));
@@ -400,7 +412,7 @@ const APP = (function () {
       const apply = (v, g) => {
         let o = v * g;
         o = o / 255;
-        o = Math.pow(o, 0.96); // tiny lift in the mids
+        o = Math.pow(o, lum < 0.35 ? 0.86 : 0.96); // lift the shadows on dim photos
         return Math.min(255, Math.max(0, o * 255));
       };
       for (let i = 0; i < d.length; i += 4) {
@@ -549,7 +561,7 @@ const APP = (function () {
 
   return {
     SIZES, SHEETS, DOCS: SIZES, state, AI_PROMPT, mm2px, sheetMax,
-    decode, detectFace, segment, fallbackMask, render, buildSheet,
+    decode, detectFace, syntheticFace, segment, fallbackMask, render, buildSheet,
     loadLandmarker, get segBroken() { return segBroken; }
   };
 })();
@@ -565,7 +577,7 @@ const APP = (function () {
   const cardUpload = $('#cardUpload'), cardBusy = $('#cardBusy'), cardResult = $('#cardResult');
   const busyText = $('#busyText'), barFill = $('#barFill'), pct = $('#pct');
   const outCanvas = $('#outCanvas'), outInfo = $('#outInfo'), outWarn = $('#outWarn'), copies = $('#copies');
-  let maskNote = false, wantCopies = 0, aiNote = false, sheet = APP.SHEETS[0];
+  let maskNote = false, wantCopies = 0, aiNote = false, sheet = APP.SHEETS[0], guessed = false;
   const sheetsEl = $('#sheets');
 
   /* ---- progress ---- */
@@ -586,7 +598,8 @@ const APP = (function () {
       b.innerHTML = sz.label + '<small>' + sz.w + '×' + sz.h + ' مم</small>';
       b.addEventListener('click', () => {
         S.doc = sz; S.adj = { scale: 1, dx: 0, dy: 0 };
-        buildChips(chipsTop); buildChips(chipsUnder);
+        bindNudge();
+  buildChips(chipsTop); buildChips(chipsUnder);
         guide.textContent = sz.guide;
         if (S.srcCanvas) { process(S.src); }
       });
@@ -666,12 +679,10 @@ const APP = (function () {
         S.srcCanvas = await APP.decode(file);
         progress(18, 'بندوّر على الوجه…');
       }
-      const face = await APP.detectFace(S.srcCanvas);
-      if (!face) {
-        S.srcCanvas = null;
-        fail('مش لاقيين وش واضح في الصورة. جرّب صورة تانية الوش فيها كبير ومضوّي كويس.');
-        return;
-      }
+      let face = null;
+      try { face = await APP.detectFace(S.srcCanvas); } catch (e) { face = null; }
+      const guessed = !face;
+      if (!face) face = APP.syntheticFace(S.srcCanvas);
       S.face = face;
       progress(45, 'بنفصل الخلفية…');
       let mask = await APP.segment(S.srcCanvas);
@@ -703,13 +714,30 @@ const APP = (function () {
     if (maskNote) msg = 'فصل الخلفية اشتغل بطريقة تقريبية المرة دي. لو الحواف مش نضيفة، جرّب صورة بخلفية أهدى. ';
     if (aiNote) msg += 'تحسين الاستوديو مش متاح دلوقتي — الصورة معمولة بالمعالجة العادية.';
     if (msg) { outWarn.textContent = msg; outWarn.classList.remove('hidden'); }
+    if (guessed) { $('#nudgeHint').classList.remove('hidden'); } else { $('#nudgeHint').classList.add('hidden'); }
     stage('result');
+  }
+
+  /* ---- nudge sliders ---- */
+  function bindNudge() {
+    [['rScale', 'scale', v => (100 + v) + '%'], ['rY', 'dy', v => (v > 0 ? '+' : '') + v]].forEach(([id, key, fmt]) => {
+      const el = $('#' + id), out = $('#' + id.replace('r', 'o'));
+      el.addEventListener('input', () => {
+        const v = +el.value;
+        out.textContent = fmt(v);
+        if (key === 'scale') S.adj.scale = 1 + v / 100; else S.adj.dy = v / 100;
+        if (S.face && S.out) { const o = APP.render(); if (o) { S.out = o; outCanvas.getContext('2d').drawImage(o, 0, 0); } }
+      });
+    });
   }
 
   /* ---- upload ---- */
   function reset() {
     S.srcCanvas = null; S.face = null; S.mask = null; S.out = null;
     S.adj = { scale: 1, dx: 0, dy: 0 };
+    guessed = false;
+    $('#rScale').value = 0; $('#rY').value = 0;
+    $('#oScale').textContent = '100%'; $('#oY').textContent = '0';
     outWarn.classList.add('hidden');
     stage('upload');
   }
@@ -802,6 +830,7 @@ const APP = (function () {
   }
 
   /* ---- boot ---- */
+  bindNudge();
   buildChips(chipsTop); buildChips(chipsUnder);
   guide.textContent = S.doc.guide;
 })();
