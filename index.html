@@ -332,6 +332,7 @@ const APP = (function () {
     const cheekL = P(234), cheekR = P(454);
     const faceW = Math.abs(cheekR.x - cheekL.x);
     return {
+      pts: pts.map(q => ({ x: q.x * srcCanvas.width, y: q.y * srcCanvas.height })),
       faceW: faceW,
       cx: bridge.x, eyeY: (eyeL.y + eyeR.y) / 2, eyeX: (eyeL.x + eyeR.x) / 2,
       chinY: chin.y, headTop: headTop, headH: headH, rot: rot, score: 1
@@ -583,6 +584,128 @@ const APP = (function () {
     ctx.putImageData(img, 0, 0);
   }
 
+  /* ---- landmark retouch (teeth, skin, eyes, even tone) ---- */
+  const RETOUCH = 0.55; // single strength constant for every effect
+
+  const OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+  const LIP_IN = [78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95];
+  const EYE_L = [33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7];
+  const EYE_R = [263,466,388,387,386,385,384,398,362,382,381,380,374,373,390,249];
+
+  function polyMask(W, H, pts, feather) {
+    const m = document.createElement('canvas');
+    m.width = W; m.height = H;
+    const mc = m.getContext('2d');
+    mc.fillStyle = '#000'; mc.fillRect(0, 0, W, H);
+    if (!pts || pts.length < 3) return m;
+    mc.beginPath();
+    mc.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) mc.lineTo(pts[i].x, pts[i].y);
+    mc.closePath();
+    mc.filter = 'blur(' + (feather || 3) + 'px)';
+    mc.fillStyle = '#fff';
+    mc.fill();
+    mc.filter = 'none';
+    return m;
+  }
+
+  function retouch(ctx, W, H, face, strength) {
+    if (!face || !face.pts || face.pts.length < 400) return;
+    const k = strength == null ? RETOUCH : strength;
+    if (k <= 0) return;
+    const img = ctx.getImageData(0, 0, W, H);
+    const d = img.data;
+    const P = i => face.pts[i];
+
+    // --- 1) teeth: bright, low-saturation pixels inside the inner lip contour
+    const mouth = polyMask(W, H, LIP_IN.map(P), 2);
+    const md = mouth.getContext('2d').getImageData(0, 0, W, H).data;
+    for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+      if (md[i] < 20) continue;
+      const w = (md[i] / 255) * k;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx < 95) continue;                 // dark: lips or the mouth gap
+      if (mx - mn > 70) continue;            // saturated: lips or tongue
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const target = Math.min(252, lum + (255 - lum) * 0.45);
+      const scale = target / Math.max(1, lum);
+      const nr = Math.min(255, r * scale), ng = Math.min(255, g * scale), nb = Math.min(255, b * scale);
+      const gray = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+      d[i] = r + (nr * 0.55 + gray * 0.45 - r) * w;       // pull the yellow out
+      d[i + 1] = g + (ng * 0.75 + gray * 0.25 - g) * w;
+      d[i + 2] = b + (nb - b) * w;
+    }
+
+    // --- 2) skin smoothing, edge preserving, inside the face oval only
+    const oval = polyMask(W, H, OVAL.map(P), 6);
+    const od = oval.getContext('2d').getImageData(0, 0, W, H).data;
+    const eyeL = polyMask(W, H, EYE_L.map(P), 3).getContext('2d').getImageData(0, 0, W, H).data;
+    const eyeR = polyMask(W, H, EYE_R.map(P), 3).getContext('2d').getImageData(0, 0, W, H).data;
+    const mouth2 = md;
+    const src = new Uint8ClampedArray(d);
+    const R = 3;
+    for (let y = R; y < H - R; y++) {
+      for (let x = R; x < W - R; x++) {
+        const p = y * W + x, i = p * 4;
+        const a = od[i];
+        if (a < 20) continue;
+        if (eyeL[i] > 40 || eyeR[i] > 40 || mouth2[i] > 40) continue;  // keep eyes and mouth crisp
+        let sr = 0, sg = 0, sb = 0, cnt = 0, s2 = 0;
+        const c0 = (src[i] + src[i + 1] + src[i + 2]) / 3;
+        for (let dy = -R; dy <= R; dy += 2) {
+          for (let dx = -R; dx <= R; dx += 2) {
+            const j = ((y + dy) * W + (x + dx)) * 4;
+            const c1 = (src[j] + src[j + 1] + src[j + 2]) / 3;
+            const diff = Math.abs(c1 - c0);
+            if (diff > 18) continue;          // edge: leave it alone
+            sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; cnt++; s2 += diff;
+          }
+        }
+        if (!cnt) continue;
+        const flat = Math.max(0, 1 - (s2 / cnt) / 12);
+        const w = (a / 255) * k * 0.55 * flat;
+        d[i] += (sr / cnt - d[i]) * w;
+        d[i + 1] += (sg / cnt - d[i + 1]) * w;
+        d[i + 2] += (sb / cnt - d[i + 2]) * w;
+      }
+    }
+
+    // --- 3) eyes: lift the sclera a little, deepen the iris a little
+    for (const em of [eyeL, eyeR]) {
+      for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+        if (em[i] < 20) continue;
+        const w = (em[i] / 255) * k;
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum > 120) {
+          const add = (255 - lum) * 0.28 * w;
+          d[i] += add; d[i + 1] += add; d[i + 2] += add;
+        } else {
+          const mul = 1 - 0.10 * w;
+          d[i] *= mul; d[i + 1] *= mul; d[i + 2] *= mul;
+        }
+      }
+    }
+
+    // --- 4) even skin tone inside the oval: pull toward the face mean, gently
+    let mr = 0, mg = 0, mb = 0, mc = 0;
+    for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+      if (od[i] < 120) continue;
+      mr += d[i]; mg += d[i + 1]; mb += d[i + 2]; mc++;
+    }
+    if (mc > 500) {
+      mr /= mc; mg /= mc; mb /= mc;
+      for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+        if (od[i] < 40) continue;
+        const w = (od[i] / 255) * k * 0.18;
+        d[i] += (mr - d[i]) * w;
+        d[i + 1] += (mg - d[i + 1]) * w;
+        d[i + 2] += (mb - d[i + 2]) * w;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
   /* ---- render final photo ---- */
   function subjectTopY(mask, face) {
     try {
@@ -711,6 +834,17 @@ const APP = (function () {
       ctx.putImageData(img, 0, 0);
     }
 
+    if (face.pts && face.pts.length) {
+      const cos = Math.cos(-face.rot), sin = Math.sin(-face.rot);
+      const mapped = face.pts.map(q => {
+        const dx0 = (q.x - face.cx) * s2, dy0 = (q.y - face.headTop) * s2;
+        return { x: ax + dx0 * cos - dy0 * sin, y: ay + dx0 * sin + dy0 * cos };
+      });
+      const saved = face.pts;
+      face.pts = mapped;
+      retouch(ctx, W, H, face, RETOUCH);
+      face.pts = saved;
+    }
     state.out = out;
     return out;
   }
