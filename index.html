@@ -548,6 +548,15 @@ const APP = (function () {
     ctx.drawImage(srcCanvas, 0, 0);
     ctx.restore();
 
+    // tone first, then the white composite, so the background ends up exactly #FFFFFF
+    const faceRect0 = {
+      x: ax - face.headH * s * 0.34,
+      y: ay + face.headH * s * 0.18,
+      w: face.headH * s * 0.68,
+      h: face.headH * s * 0.62
+    };
+    toneAndSharpen(ctx, W, H, faceRect0);
+
     if (mask) {
       const m = document.createElement('canvas');
       m.width = W; m.height = H;
@@ -601,6 +610,7 @@ const APP = (function () {
       for (let p = 0, i = 0; p < W * H; p++, i += 4) {
         let a = F[p];
         a = a * a * (3 - 2 * a);
+        if (a <= 0.004) { d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; continue; }
         if (a >= 0.997) continue;
         const w = 255 * (1 - a);
         d[i] = d[i] * a + w; d[i + 1] = d[i + 1] * a + w; d[i + 2] = d[i + 2] * a + w;
@@ -608,14 +618,6 @@ const APP = (function () {
       ctx.putImageData(img, 0, 0);
     }
 
-    // face rect in output space for the tone pass
-    const faceRect = {
-      x: ax - face.headH * s * 0.34,
-      y: ay + face.headH * s * 0.18,
-      w: face.headH * s * 0.68,
-      h: face.headH * s * 0.62
-    };
-    toneAndSharpen(ctx, W, H, faceRect);
     state.out = out;
     return out;
   }
