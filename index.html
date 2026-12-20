@@ -293,9 +293,22 @@ const APP = (function () {
       return scaleToCanvas(img, w, h);
     } catch (e) {
       errors.push('img:' + e.message);
-      throw new Error(errors.join(' | '));
     } finally {
       setTimeout(() => URL.revokeObjectURL(url), 8000);
+    }
+    // 4) HEIC/HEIF on browsers that cannot decode it natively (Chrome, Android)
+    try {
+      const mod = await import('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js');
+      const heic2any = mod.default || window.heic2any;
+      const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
+      const blob = Array.isArray(out) ? out[0] : out;
+      const bmp = await createImageBitmap(blob);
+      const c = scaleToCanvas(bmp, bmp.width, bmp.height);
+      bmp.close && bmp.close();
+      return c;
+    } catch (e) {
+      errors.push('heic:' + e.message);
+      throw new Error(errors.join(' | '));
     }
   }
 
